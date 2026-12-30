@@ -58,6 +58,13 @@ export const TALISMANS: Record<TalismanId, TalismanDef> = {
   palarie: { emoji: "🎩", price: 8, weight: 3 },
 };
 
+/** The hand types a talisman's text talks about, shown with examples in its explanation. */
+export const TALISMAN_HANDS: Partial<Record<TalismanId, readonly HandType[]>> = {
+  busuioc: ["twoPair", "pair"],
+  opinca: ["royal", "straightFlush", "flush", "straight"],
+  ie: ["royal", "straightFlush", "four", "full"],
+};
+
 export interface Owned {
   id: TalismanId;
   /** Counter for the talismans that change (Sarmaua, Cărbunele); 0 for the others. */

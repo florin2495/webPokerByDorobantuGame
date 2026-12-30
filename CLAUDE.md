@@ -49,6 +49,8 @@ migration (`isValidGame` in `src/lib/game.ts` throws away anything that does not
 - Fortune cards ("cărți de ghicit", `fortunes.ts`, `playFortune`): 8 one-use cards, 1 in every shop for 3 lei, max 2 held, never two
   of the same (keeps the deck from running out). Used only during a table. They fill the place tarot cards have in the genre and
   talismans that of jokers, with our own names and effects.
+- Every shop item has an "i" (`ItemInfo.tsx`, also in the dialogs of owned items) with a worked example. If you change a rule or number,
+  update `talismanDetails` / `fortuneDetails` in `i18n.ts`, in both languages.
 - `migrateGame` adds the fields 0.1.0 runs lack.
 
 ## Languages
@@ -70,5 +72,5 @@ All checks run in GitHub Actions, never locally (user's rule). Every workflow is
 No e2e/Playwright tests yet. `data-testid`s on the page: `board`, `hand`, `play`, `discard`, `hint`, `sort`, `score`,
 `target`, `money`, `table`, `quirk`, `talismans`, `preview`, `last-hand`, `shop`, `buy-N`, `reroll`, `next-table`,
 `cashout`, `collect`, `lost-dialog`, `victory-dialog`, `menu-open`, `menu`, `ranks-open`, `hand-ranks`, `feedback-open`, `feedback`, `fortunes`, `fortune-dialog`, `fortune-use`,
-`boost`, `setting-lang`, `app-version`; cards carry `data-card` and
+`boost`, `setting-lang`, `info-N`, `shop-info`, `item-info`, `app-version`; cards carry `data-card` and
 `data-selected`.

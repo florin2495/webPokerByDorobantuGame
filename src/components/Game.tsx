@@ -15,12 +15,13 @@ import {
   type ScoreResult,
 } from "@/lib/game";
 import { FORTUNE_EMOJI, MAX_FORTUNES, type FortuneId } from "@/lib/fortunes";
-import { describeItem, lineLabel } from "@/lib/i18n";
+import { lineLabel } from "@/lib/i18n";
 import { actions, getServerSnapshot, getSnapshot, subscribe, type Settings } from "@/lib/store";
 import { sellPrice, TALISMANS, type Owned } from "@/lib/talismans";
 import { canInstall, canInstallServer, promptInstall, subscribeInstall } from "@/lib/pwa";
 import { Feedback } from "./Feedback";
 import { HandRanks } from "./HandRanks";
+import { ItemInfo } from "./ItemInfo";
 import { Menu } from "./Menu";
 import { Shop } from "./Shop";
 import { UpdateButton } from "./UpdateButton";
@@ -138,6 +139,7 @@ export function Game() {
       {talisman !== null && g.talismans[talisman] && (
         <TalismanDialog
           o={g.talismans[talisman]}
+          levels={g.levels}
           canSell={g.phase === "play" || g.phase === "shop"}
           onSell={() => {
             actions.sell(talisman);
@@ -150,6 +152,7 @@ export function Game() {
       {fortune !== null && g.fortunes[fortune] && (
         <FortuneDialog
           id={g.fortunes[fortune]}
+          levels={g.levels}
           canUse={playFortune(g, fortune) !== null}
           onUse={() => {
             actions.fortune(fortune);
@@ -304,13 +307,25 @@ function Items({ g, onTalisman, onFortune }: { g: GameState; onTalisman: (i: num
   );
 }
 
-function TalismanDialog({ o, canSell, onSell, onClose }: { o: Owned; canSell: boolean; onSell: () => void; onClose: () => void }) {
+function TalismanDialog({
+  o,
+  levels,
+  canSell,
+  onSell,
+  onClose,
+}: {
+  o: Owned;
+  levels: GameState["levels"];
+  canSell: boolean;
+  onSell: () => void;
+  onClose: () => void;
+}) {
   const t = useT();
   return (
     <Modal title={`${TALISMANS[o.id].emoji} ${t.talismans[o.id].name}`} onClose={onClose} testId="talisman-dialog">
-      <p className="mb-4">{describeItem(t.talismans[o.id], o.value)}</p>
+      <ItemInfo item={{ kind: "talisman", id: o.id, value: o.value }} levels={levels} />
       {canSell && (
-        <button type="button" className={`${btnSecondary} w-full`} onClick={onSell} data-testid="talisman-sell">
+        <button type="button" className={`${btnSecondary} mt-4 w-full`} onClick={onSell} data-testid="talisman-sell">
           {t.sellFor(sellPrice(o.id))}
         </button>
       )}
@@ -318,12 +333,24 @@ function TalismanDialog({ o, canSell, onSell, onClose }: { o: Owned; canSell: bo
   );
 }
 
-function FortuneDialog({ id, canUse, onUse, onClose }: { id: FortuneId; canUse: boolean; onUse: () => void; onClose: () => void }) {
+function FortuneDialog({
+  id,
+  levels,
+  canUse,
+  onUse,
+  onClose,
+}: {
+  id: FortuneId;
+  levels: GameState["levels"];
+  canUse: boolean;
+  onUse: () => void;
+  onClose: () => void;
+}) {
   const t = useT();
   return (
     <Modal title={`${FORTUNE_EMOJI[id]} ${t.fortunes[id].name}`} onClose={onClose} testId="fortune-dialog">
-      <p>{describeItem(t.fortunes[id])}</p>
-      <p className="mt-1 mb-4 text-sm text-zinc-500">{canUse ? t.usedOnce : t.cannotUse}</p>
+      <ItemInfo item={{ kind: "fortune", id }} levels={levels} />
+      <p className="mt-2 mb-4 text-sm text-zinc-500">{canUse ? t.usedOnce : t.cannotUse}</p>
       <button type="button" className={`${btnPrimary} w-full`} disabled={!canUse} onClick={onUse} data-testid="fortune-use">
         {t.useCard}
       </button>

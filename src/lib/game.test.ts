@@ -115,6 +115,23 @@ describe("scoring", () => {
     expect(gain("sarmaua", "KS KC")).toBe(80);
   });
 
+  it("the numbers in the detailed explanations (i18n.ts) are right", () => {
+    const s = withHand("KH KS KC AH AS AD 9C 4D", "");
+    const total = (ids: TalismanId[], cards: string, patch: Partial<GameState> = {}) =>
+      scoreHand(withTalismans(ids, { ...s, ...patch }), C(cards)).total;
+    expect(total([], "AH AS AD KH KS")).toBe(399);
+    expect(total(["ie"], "AH AS AD KH KS")).toBe(798);
+    expect(total(["ie"], "KH KS")).toBe(40);
+    expect(total(["potcoava"], "KH KS")).toBe(160);
+    expect(total(["potcoava", "palarie"], "KH KS")).toBe(192);
+    expect(total(["martisor"], "KH KS")).toBe(100);
+    expect(total(["cocos"], "KH KS AD")).toBe(200);
+    expect(total(["cireasa"], "KH KS")).toBe(280);
+    expect(total(["plosca"], "4D 4H")).toBe(52);
+    expect(total(["opinca"], "5H 6C 7S 8D 9H")).toBe(435);
+    expect(total([], "5H 6C 7S 8D 9H", { boost: { points: 60, luck: 0 } })).toBe(465);
+  });
+
   it("Zarul vechi doubles the luck only when the roll hits", () => {
     const s = withTalismans(["zar"], withHand("KH KS 2C 4D 6H 8S 9C JD", ""));
     expect(scoreHand(s, C("KH KS"), true).total).toBe(80);

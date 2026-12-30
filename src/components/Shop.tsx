@@ -1,18 +1,28 @@
 "use client";
 
-import { MAX_TALISMANS, isQuirkTable, targetOf, type GameState } from "@/lib/game";
+import { useState } from "react";
+import { MAX_TALISMANS, isQuirkTable, targetOf, type GameState, type ShopItem } from "@/lib/game";
 import { FORTUNE_EMOJI, MAX_FORTUNES } from "@/lib/fortunes";
 import { LEVEL_STEP } from "@/lib/hands";
 import { describeItem } from "@/lib/i18n";
 import { actions } from "@/lib/store";
 import { TALISMANS } from "@/lib/talismans";
-import { Rich } from "./ui";
+import { ItemInfo } from "./ItemInfo";
+import { Modal, Rich } from "./ui";
 import { useT } from "./useT";
 
 /** "Taraba": between two tables. Buy talismans, lessons and fortune cards, change the offer, then go to the next table. */
 export function Shop({ g }: { g: GameState }) {
   const t = useT();
+  const [info, setInfo] = useState<number | null>(null);
   if (!g.shop) return null;
+  const infoItem = info === null ? undefined : g.shop.items[info];
+  const nameOf = (it: ShopItem) =>
+    it.kind === "talisman"
+      ? `${TALISMANS[it.id].emoji} ${t.talismans[it.id].name}`
+      : it.kind === "fortune"
+        ? `${FORTUNE_EMOJI[it.id]} ${t.fortunes[it.id].name}`
+        : `📖 ${t.lesson(t.hands[it.hand])}`;
   const next = g.table + 1;
   return (
     <section className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto" data-testid="shop">
@@ -41,7 +51,7 @@ export function Shop({ g }: { g: GameState }) {
                     emoji: "📖",
                     name: t.lesson(t.hands[it.hand]),
                     kind: null,
-                    text: t.lessonText(t.hands[it.hand], g.levels[it.hand] + 1, LEVEL_STEP.points, t.num(LEVEL_STEP.luck)),
+                    text: t.lessonText(t.hands[it.hand], g.levels[it.hand] + (it.sold ? 0 : 1), LEVEL_STEP.points, t.num(LEVEL_STEP.luck)),
                   };
           return (
             <li key={i} className={`flex items-center gap-3 rounded-xl p-2 ${it.sold ? "bg-black/20 opacity-60" : "bg-amber-50 text-rose-950"}`} data-shop-item={i}>
@@ -51,6 +61,15 @@ export function Shop({ g }: { g: GameState }) {
                 {show.kind && <div className="text-[11px] opacity-60">{show.kind}</div>}
                 <div className="text-xs">{show.text}</div>
               </div>
+              <button
+                type="button"
+                onClick={() => setInfo(i)}
+                aria-label={t.infoLabel(show.name)}
+                data-testid={`info-${i}`}
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-serif text-lg font-bold italic ${it.sold ? "bg-white/15" : "bg-rose-950/10"}`}
+              >
+                i
+              </button>
               <button
                 type="button"
                 disabled={blocked}
@@ -84,6 +103,12 @@ export function Shop({ g }: { g: GameState }) {
       <button type="button" onClick={() => actions.nextTable()} data-testid="next-table" className="min-h-12 rounded-lg bg-amber-400 font-bold text-rose-950">
         {t.goTo(next)}
       </button>
+
+      {infoItem && (
+        <Modal title={nameOf(infoItem)} onClose={() => setInfo(null)} testId="shop-info">
+          <ItemInfo item={infoItem} levels={g.levels} />
+        </Modal>
+      )}
     </section>
   );
 }
