@@ -6,7 +6,9 @@ import { DEFAULT_SETTINGS, EMPTY_STATS, parseSettings, parseStats, updateStats }
 describe("settings and statistics from storage", () => {
   it("fills in defaults for anything missing or wrong", () => {
     expect(parseSettings(null)).toEqual(DEFAULT_SETTINGS);
-    expect(parseSettings({ sortBy: "suit", zoom: 2 })).toEqual({ sortBy: "suit", zoom: 2 });
+    expect(parseSettings({ sortBy: "suit", zoom: 2 })).toEqual({ sortBy: "suit", zoom: 2, lang: "en" });
+    expect(parseSettings({ lang: "ro" }).lang).toBe("ro");
+    expect(parseSettings({ lang: "de" }).lang).toBe("en");
     expect(parseSettings({ sortBy: "x", zoom: 7 })).toEqual(DEFAULT_SETTINGS);
     expect(parseStats({ runs: 3, nightsWon: -1, bestTable: "x", bestHand: 12.7 })).toEqual({ runs: 3, nightsWon: 0, bestTable: 0, bestHand: 12 });
   });

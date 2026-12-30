@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { APP_VERSION, BASE_PATH, waitingWorkerAction } from "@/lib/pwa";
+import { useT } from "./useT";
 
 /** How often an open game asks for the live version (also on every return to the app). */
 const CHECK_MS = 5 * 60_000;
@@ -32,6 +33,7 @@ function workerVersion(w: ServiceWorker): Promise<string | null> {
  * The game is saved on the device, so reloading loses nothing.
  */
 export function UpdateButton() {
+  const t = useT();
   const [latest, setLatest] = useState<string | null>(null);
   const [waiting, setWaiting] = useState<ServiceWorker | null>(null);
 
@@ -115,7 +117,7 @@ export function UpdateButton() {
       onClick={reload}
       className="flex min-h-9 items-center gap-1.5 rounded-full bg-yellow-300 px-3 text-sm font-bold text-rose-950 shadow-md ring-2 ring-yellow-100 active:bg-yellow-200"
     >
-      🔄 Versiune nouă{latest ? ` (v${latest})` : ""} – Reîncarcă
+      {t.newVersion(latest)}
     </button>
   );
 }

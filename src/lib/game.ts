@@ -3,9 +3,10 @@
 // A run is a night of 8 tables ("mese"). At every table you get 8 cards from a fresh shuffled deck and must reach the
 // table's target score with a few hands. A hand is 1-5 of your cards; it scores (hand points + values of the cards that
 // make it) × Noroc, plus whatever your talismans add. "Schimb" changes up to 5 cards. Tables 3, 6 and 8 have a
-// "nărav", a rule that makes them harder. Between tables you spend your lei at the shop ("Taraba") on talismans and
-// lessons. Reach the target of table 8 and the night is won; you can keep playing after that.
+// "nărav", a rule that makes them harder. Between tables you spend your lei at the shop ("Taraba") on talismans,
+// lessons and one-use fortune cards. Reach the target of table 8 and the night is won; you can keep playing after that.
 import { fullDeck, isCard, makeRng, rankOf, shuffle, suitOf } from "./deck";
+import { FORTUNE_IDS, FORTUNE_PRICE, isFortuneId, MAX_FORTUNES, type FortuneId } from "./fortunes";
 import { cardValue, evaluate, handBase, HAND_TYPES, isHandType, PLAYS_PER_LEVEL, type HandType } from "./hands";
 import {
   afterDiscard,
@@ -40,16 +41,6 @@ export const QUIRKS = ["noAces", "noHearts", "lessHand", "noDiscards", "min3", "
 export type Quirk = (typeof QUIRKS)[number];
 const isQuirk = (x: unknown): x is Quirk => typeof x === "string" && (QUIRKS as readonly string[]).includes(x);
 
-/** Who sits at a table with a rule, and the rule. The characters are made up for this game. */
-export const QUIRK_INFO: Record<Quirk, { host: string; rule: string }> = {
-  noAces: { host: "Nea Costel", rule: "Așii nu valorează nimic." },
-  noHearts: { host: "Tanti Veta", rule: "Inimile roșii nu valorează nimic." },
-  lessHand: { host: "Moș Gheorghe", rule: "Ai o mână mai puțin." },
-  noDiscards: { host: "Fane Grăbitul", rule: "Nu ai voie să schimbi cărți." },
-  min3: { host: "Coana Mița", rule: "Joci cel puțin 3 cărți odată." },
-  halfFirst: { host: "Domnul Profesor", rule: "Prima mână se punctează pe jumătate." },
-};
-
 export const isQuirkTable = (table: number) => table % 3 === 0 || table === FINAL_TABLE;
 
 /** Target score of a table: grows about 55% a table, tables with a rule ask 30% more. Rounded to tens. */
@@ -65,10 +56,14 @@ export type Phase = "play" | "cashout" | "shop" | "lost" | "victory";
 
 export type ShopItem =
   | { kind: "talisman"; id: TalismanId; price: number; sold: boolean }
+  | { kind: "fortune"; id: FortuneId; price: number; sold: boolean }
   | { kind: "lesson"; hand: HandType; price: number; sold: boolean };
 
+/** What a score line is about; its text is in i18n.ts. */
+export type LineKey = "hand" | "cards" | "streak" | "boost" | "halfFirst" | TalismanId;
+
 export interface ScoreLine {
-  label: string;
+  key: LineKey;
   points?: number;
   luck?: number;
   times?: number;
@@ -111,6 +106,10 @@ export interface GameState {
   selected: number[];
   money: number;
   talismans: Owned[];
+  /** Fortune cards held (one use each). */
+  fortunes: FortuneId[];
+  /** Added to the next hand at this table by fortune cards. */
+  boost: { points: number; luck: number };
   levels: Record<HandType, number>;
   plays: Record<HandType, number>;
   /** Same hand type played again at the same table: +1 Noroc per repeat ("Seria"), at most +3. */
@@ -153,6 +152,7 @@ function setUpTable(s: GameState, table: number): GameState {
     hand,
     selected: [],
     streak: { type: null, count: 0 },
+    boost: { points: 0, luck: 0 },
     last: null,
     cashout: null,
     shop: null,
@@ -177,6 +177,8 @@ export function newRun(seed: number): GameState {
     selected: [],
     money: START_MONEY,
     talismans: [],
+    fortunes: [],
+    boost: { points: 0, luck: 0 },
     levels: perType(1),
     plays: perType(0),
     streak: { type: null, count: 0 },
@@ -213,11 +215,11 @@ export function scoreHand(s: GameState, played: readonly number[], diceHit: bool
   // Cards a rule makes worth nothing do not count as scoring for the talismans either.
   const scoring = ev.scoring.filter((c) => valueAt(c, s.quirk) > 0);
   const cardsSum = ev.scoring.reduce((a, c) => a + valueAt(c, s.quirk), 0);
-  const lines: ScoreLine[] = [{ label: level > 1 ? `Nivel ${level}` : "Mâna", points: base.points, luck: base.luck }];
-  if (cardsSum > 0) lines.push({ label: "Cărțile", points: cardsSum });
+  const lines: ScoreLine[] = [{ key: "hand", points: base.points, luck: base.luck }];
+  if (cardsSum > 0) lines.push({ key: "cards", points: cardsSum });
 
   const sameAsBefore = s.streak.type === ev.type ? Math.min(3, s.streak.count) : 0;
-  if (sameAsBefore > 0) lines.push({ label: "Seria", luck: sameAsBefore });
+  if (sameAsBefore > 0) lines.push({ key: "streak", luck: sameAsBefore });
 
   const ctx = {
     type: ev.type,
@@ -229,31 +231,32 @@ export function scoreHand(s: GameState, played: readonly number[], diceHit: bool
     diceHit,
   };
   const effects = s.talismans.map((t) => ({ t, e: effectOf(t, ctx) }));
-  let points = base.points + cardsSum;
-  let luck = base.luck + sameAsBefore;
+  if (s.boost.points || s.boost.luck) lines.push({ key: "boost", ...s.boost });
+  let points = base.points + cardsSum + s.boost.points;
+  let luck = base.luck + sameAsBefore + s.boost.luck;
   for (const { t, e } of effects) {
     if (e.points) {
       points += e.points;
-      lines.push({ label: TALISMANS[t.id].name, points: e.points });
+      lines.push({ key: t.id, points: e.points });
     }
   }
   for (const { t, e } of effects) {
     if (e.luck) {
       luck += e.luck;
-      lines.push({ label: TALISMANS[t.id].name, luck: e.luck });
+      lines.push({ key: t.id, luck: e.luck });
     }
   }
   for (const { t, e } of effects) {
     if (e.times) {
       luck *= e.times;
-      lines.push({ label: TALISMANS[t.id].name, times: e.times });
+      lines.push({ key: t.id, times: e.times });
     }
   }
   luck = round1(luck);
   let total = Math.round(points * luck);
   if (s.quirk === "halfFirst" && s.handsPlayed === 0) {
     total = Math.floor(total / 2);
-    lines.push({ label: "Prima mână: jumătate", times: 0.5 });
+    lines.push({ key: "halfFirst", times: 0.5 });
   }
   return { type: ev.type, level, played: [...played], scoring: ev.scoring, points, luck, total, lines };
 }
@@ -313,6 +316,7 @@ export function playHand(s: GameState): GameState | null {
     plays,
     levels,
     streak,
+    boost: { points: 0, luck: 0 },
     last: result,
     started: true,
     bestHand: Math.max(s.bestHand, result.total),
@@ -353,7 +357,7 @@ function pickWeighted(ids: TalismanId[], rng: ReturnType<typeof makeRng>): Talis
   return ids[ids.length - 1];
 }
 
-/** Three talismans you don't have (weighted by rarity) and one lesson. */
+/** Three talismans you don't have (weighted by rarity), one lesson and one fortune card you don't have. */
 function stockShop(s: GameState, rng: ReturnType<typeof makeRng>): ShopItem[] {
   const owned = new Set(s.talismans.map((t) => t.id));
   let pool = TALISMAN_IDS.filter((id) => !owned.has(id));
@@ -364,6 +368,8 @@ function stockShop(s: GameState, rng: ReturnType<typeof makeRng>): ShopItem[] {
     items.push({ kind: "talisman", id, price: TALISMANS[id].price, sold: false });
   }
   items.push({ kind: "lesson", hand: HAND_TYPES[1 + rng.int(HAND_TYPES.length - 2)], price: LESSON_PRICE, sold: false });
+  const fortunes = FORTUNE_IDS.filter((id) => !s.fortunes.includes(id));
+  items.push({ kind: "fortune", id: fortunes[rng.int(fortunes.length)], price: FORTUNE_PRICE, sold: false });
   return items;
 }
 
@@ -391,9 +397,11 @@ export function buy(s: GameState, index: number): GameState | null {
   const item = s.phase === "shop" ? s.shop?.items[index] : undefined;
   if (!item || item.sold || item.price > s.money || !s.shop) return null;
   if (item.kind === "talisman" && s.talismans.length >= MAX_TALISMANS) return null;
+  if (item.kind === "fortune" && (s.fortunes.length >= MAX_FORTUNES || s.fortunes.includes(item.id))) return null;
   const items = s.shop.items.map((it, i) => (i === index ? { ...it, sold: true } : it));
   const base = { ...s, money: s.money - item.price, shop: { ...s.shop, items } };
   if (item.kind === "talisman") return { ...base, talismans: [...s.talismans, ownedOf(item.id)] };
+  if (item.kind === "fortune") return { ...base, fortunes: [...s.fortunes, item.id] };
   return { ...base, levels: { ...s.levels, [item.hand]: s.levels[item.hand] + 1 } };
 }
 
@@ -409,9 +417,41 @@ export function reroll(s: GameState): GameState | null {
   const rng = makeRng(s.rng);
   const paid = { ...s, money: s.money - s.shop.rerollCost };
   const talismans = stockShop(paid, rng).filter((it) => it.kind === "talisman");
-  // The lesson stays: only the talismans are changed.
-  const lesson = s.shop.items.filter((it) => it.kind === "lesson");
-  return { ...paid, rng: rng.state(), shop: { items: [...talismans, ...lesson], rerollCost: s.shop.rerollCost + 1 } };
+  // The lesson and the fortune card stay: only the talismans are changed.
+  const others = s.shop.items.filter((it) => it.kind !== "talisman");
+  return { ...paid, rng: rng.state(), shop: { items: [...talismans, ...others], rerollCost: s.shop.rerollCost + 1 } };
+}
+
+/** Uses up the fortune card at `index`. Null when it would do nothing now (the card is kept). */
+export function playFortune(s: GameState, index: number): GameState | null {
+  const id = s.fortunes[index];
+  if (s.phase !== "play" || !id) return null;
+  const used: GameState = { ...s, fortunes: s.fortunes.filter((_, i) => i !== index), started: true };
+  switch (id) {
+    case "drumul":
+      return { ...used, handsLeft: s.handsLeft + 1 };
+    case "vantul":
+      return s.quirk === "noDiscards" ? null : { ...used, discardsLeft: s.discardsLeft + 2 };
+    case "steaua":
+      return { ...used, boost: { ...s.boost, luck: s.boost.luck + 5 } };
+    case "muntele":
+      return { ...used, boost: { ...s.boost, points: s.boost.points + 60 } };
+    case "punga": {
+      const faces = s.hand.filter((c) => rankOf(c) >= 11).length;
+      return faces ? { ...used, money: s.money + 2 * faces } : null;
+    }
+    case "rascrucea":
+      return s.deck.length < HAND_SIZE ? null : { ...used, ...refill({ ...s, selected: s.hand }) };
+    case "podul": {
+      const next = { ...used, target: Math.ceil((s.target * 0.85) / 10) * 10 };
+      if (next.target >= s.target) return null;
+      return next.score >= next.target ? toCashout(next, next.discardsLeft) : next;
+    }
+    case "dascalul": {
+      const type = s.last?.type;
+      return type ? { ...used, levels: { ...s.levels, [type]: s.levels[type] + 1 } } : null;
+    }
+  }
 }
 
 export function nextTable(s: GameState): GameState | null {
@@ -440,6 +480,14 @@ const isInt = (x: unknown, min = 0) => Number.isInteger(x) && (x as number) >= m
 const isCards = (x: unknown) => Array.isArray(x) && x.every(isCard);
 const isPerType = (x: unknown) => !!x && typeof x === "object" && HAND_TYPES.every((t) => isInt((x as Record<string, unknown>)[t]));
 
+/** Runs saved by 0.1.0 have no fortune cards, and their score lines hold Romanian text instead of keys. */
+export function migrateGame(x: unknown): unknown {
+  if (!x || typeof x !== "object" || "fortunes" in x) return x;
+  const g = x as Record<string, unknown>;
+  const last = g.last && typeof g.last === "object" ? { ...g.last, lines: [] } : null;
+  return { ...g, last, fortunes: [], boost: { points: 0, luck: 0 } };
+}
+
 export function isValidGame(x: unknown): x is GameState {
   if (!x || typeof x !== "object") return false;
   const g = x as Record<string, unknown>;
@@ -450,6 +498,9 @@ export function isValidGame(x: unknown): x is GameState {
   if (g.quirk !== null && !isQuirk(g.quirk)) return false;
   if (!isCards(g.deck) || !isCards(g.hand) || !isCards(g.selected)) return false;
   if (!Array.isArray(g.talismans) || !g.talismans.every((t) => !!t && isTalismanId(t.id) && isInt(t.value))) return false;
+  if (!Array.isArray(g.fortunes) || g.fortunes.length > MAX_FORTUNES || !g.fortunes.every(isFortuneId)) return false;
+  const boost = g.boost as Record<string, unknown> | null | undefined;
+  if (!boost || !isInt(boost.points) || !isInt(boost.luck)) return false;
   if (!isPerType(g.levels) || !isPerType(g.plays)) return false;
   const st = g.streak as Record<string, unknown> | null;
   if (!st || (st.type !== null && !isHandType(st.type)) || !isInt(st.count)) return false;

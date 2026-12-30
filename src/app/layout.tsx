@@ -11,7 +11,7 @@ export const metadata: Metadata = {
     apple: [{ url: "/pokerbydorobantu/pwa-icons/apple", sizes: "180x180", type: "image/png" }],
   },
   other: { "apple-mobile-web-app-capable": "yes", "mobile-web-app-capable": "yes" },
-  description: "Poker de seară, solo: mâini de poker, talismane românești, mese tot mai grele. Fără reclame, merge și fără internet.",
+  description: "Solo poker night: poker hands, Romanian talismans, harder and harder tables. No ads, works offline.",
 };
 
 export const viewport: Viewport = {
@@ -25,7 +25,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="ro" className="h-full">
+    <html lang="en" className="h-full">
       <body className="h-full">{children}</body>
     </html>
   );

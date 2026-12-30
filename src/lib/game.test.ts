@@ -13,8 +13,10 @@ import {
   isQuirkTable,
   isValidGame,
   MAX_TALISMANS,
+  migrateGame,
   newRun,
   nextTable,
+  playFortune,
   playHand,
   reroll,
   scoreHand,
@@ -24,6 +26,7 @@ import {
   toggleSelect,
   type GameState,
 } from "./game";
+import { FORTUNE_IDS, type FortuneId } from "./fortunes";
 import { PLAYS_PER_LEVEL } from "./hands";
 import { ownedOf, TALISMANS, type TalismanId } from "./talismans";
 
@@ -239,11 +242,12 @@ describe("shop", () => {
     return collect(playHand({ ...s, rng: seed })!)!;
   }
 
-  it("collecting the lei opens the shop with 3 talismans and a lesson", () => {
+  it("collecting the lei opens the shop with 3 talismans, a lesson and a fortune card", () => {
     const s = atShop();
     expect(s.phase).toBe("shop");
     expect(s.shop!.items.filter((i) => i.kind === "talisman")).toHaveLength(3);
     expect(s.shop!.items.filter((i) => i.kind === "lesson")).toHaveLength(1);
+    expect(s.shop!.items.filter((i) => i.kind === "fortune")).toHaveLength(1);
     expect(isValidGame(s)).toBe(true);
   });
 
@@ -300,6 +304,56 @@ describe("shop", () => {
   });
 });
 
+describe("fortune cards", () => {
+  const HAND = "KH KS 2C 4D 6H 8S 9C JD";
+  const holding = (id: FortuneId, patch: Partial<GameState> = {}) => withHand(HAND, "", { fortunes: [id], target: 1000, ...patch });
+
+  it("each one does what its text says and is used up", () => {
+    for (const id of FORTUNE_IDS) {
+      const n = playFortune(holding(id, { last: scoreHand(withHand(HAND, ""), C("KH KS")) }), 0)!;
+      expect(n.fortunes).toEqual([]);
+      expect(isValidGame(n)).toBe(true);
+    }
+    const s = holding("drumul");
+    expect(playFortune(s, 0)!.handsLeft).toBe(s.handsLeft + 1);
+    expect(playFortune(holding("vantul"), 0)!.discardsLeft).toBe(s.discardsLeft + 2);
+    expect(playFortune(holding("punga"), 0)!.money).toBe(s.money + 6);
+    expect(playFortune(holding("podul"), 0)!.target).toBe(850);
+    const fresh = playFortune(holding("rascrucea"), 0)!;
+    expect(fresh.hand).toHaveLength(HAND_SIZE);
+    expect(fresh.hand.some((c) => C(HAND).includes(c))).toBe(false);
+    expect(fresh.discardsLeft).toBe(s.discardsLeft);
+    expect(playFortune(holding("dascalul", { last: scoreHand(s, C("KH KS")) }), 0)!.levels.pair).toBe(2);
+  });
+
+  it("the Star and the Mountain help one hand only", () => {
+    const star = playFortune(holding("steaua"), 0)!;
+    expect(scoreHand(star, C("KH KS")).total).toBe(40 * 6);
+    const mountain = playFortune(holding("muntele"), 0)!;
+    expect(scoreHand(mountain, C("KH KS")).total).toBe(100);
+    expect(playHand({ ...star, selected: C("KH KS") })!.boost).toEqual({ points: 0, luck: 0 });
+  });
+
+  it("is kept when it would do nothing", () => {
+    expect(playFortune(holding("dascalul"), 0)).toBeNull();
+    expect(playFortune(holding("vantul", { quirk: "noDiscards" }), 0)).toBeNull();
+    expect(playFortune(holding("drumul", { phase: "lost" }), 0)).toBeNull();
+    expect(playFortune(holding("drumul"), 1)).toBeNull();
+  });
+
+  it("the Bridge wins the table when the score is already enough", () => {
+    expect(playFortune(holding("podul", { score: 900 }), 0)!.phase).toBe("cashout");
+  });
+
+  it("at most two are held", () => {
+    const s = { ...withHand(HAND, "KH KS", { target: 10, money: 20 }) };
+    const shop = collect(playHand(s)!)!;
+    const i = shop.shop!.items.findIndex((it) => it.kind === "fortune");
+    expect(buy(shop, i)!.fortunes).toHaveLength(1);
+    expect(buy({ ...shop, fortunes: ["drumul", "vantul"] }, i)).toBeNull();
+  });
+});
+
 describe("the end of the night", () => {
   it("winning the last table wins the night; you may play on", () => {
     const s = withHand("KH KS 2C 4D 6H 8S 9C JD", "KH KS", { table: FINAL_TABLE, target: 10 });
@@ -335,6 +389,14 @@ describe("the end of the night", () => {
 });
 
 describe("saved games", () => {
+  it("a run saved by 0.1.0 (no fortune cards) goes on", () => {
+    const old: Record<string, unknown> = { ...newRun(1) };
+    delete old.fortunes;
+    delete old.boost;
+    expect(isValidGame(old)).toBe(false);
+    expect(isValidGame(migrateGame(old))).toBe(true);
+  });
+
   it("rejects anything that does not fit", () => {
     const s = newRun(1);
     expect(isValidGame(JSON.parse(JSON.stringify(s)))).toBe(true);

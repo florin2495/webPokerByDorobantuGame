@@ -1,6 +1,7 @@
 // Talismans: the items bought at the shop ("Taraba"). Our own set, each with a Romanian object as its theme.
 // Every effect is one of: + points, + luck ("Noroc"), × luck, or lei at the end of a table. Inside one hand all the
 // "+ points" come first, then "+ luck", then "× luck", so the order the talismans were bought in never matters.
+// Names and descriptions are in i18n.ts.
 import { isRed, rankOf, suitOf } from "./deck";
 import { isFlushKind, isStraightKind, handOrder, type HandType } from "./hands";
 
@@ -28,9 +29,7 @@ export type TalismanId = (typeof TALISMAN_IDS)[number];
 export const isTalismanId = (x: unknown): x is TalismanId => typeof x === "string" && (TALISMAN_IDS as readonly string[]).includes(x);
 
 export interface TalismanDef {
-  name: string;
   emoji: string;
-  desc: string;
   price: number;
   /** Chance weight in the shop (rarer = smaller). */
   weight: number;
@@ -39,24 +38,24 @@ export interface TalismanDef {
 }
 
 export const TALISMANS: Record<TalismanId, TalismanDef> = {
-  potcoava: { name: "Potcoava", emoji: "🐎", desc: "+3 Noroc la fiecare mână.", price: 4, weight: 10 },
-  martisor: { name: "Mărțișorul", emoji: "🎀", desc: "+1,5 Noroc pentru fiecare inimă roșie care punctează.", price: 5, weight: 8 },
-  ghiocel: { name: "Ghiocelul", emoji: "🌼", desc: "+40 puncte dacă joci cel mult 3 cărți.", price: 4, weight: 10 },
-  dochia: { name: "Baba Dochia", emoji: "🧶", desc: "×2 Noroc la ultima mână a mesei.", price: 6, weight: 5 },
-  pusculita: { name: "Pușculița", emoji: "🐷", desc: "+2 lei la final de masă pentru fiecare schimb nefolosit.", price: 4, weight: 8 },
-  busuioc: { name: "Busuiocul", emoji: "🌿", desc: "Pereche sau Două perechi: +30 puncte și +2 Noroc.", price: 5, weight: 9 },
-  toaca: { name: "Toaca", emoji: "🔔", desc: "+2 Noroc pentru fiecare figură (J, Q, K) care punctează.", price: 6, weight: 6 },
-  plosca: { name: "Ploscuța", emoji: "🍶", desc: "+12 puncte pentru fiecare carte de la 2 la 6 care punctează.", price: 4, weight: 9 },
-  cojoc: { name: "Cojocul", emoji: "🧥", desc: "×1,5 Noroc dacă toate cărțile jucate au aceeași culoare (roșu sau negru).", price: 6, weight: 6 },
-  sarmaua: { name: "Sarmaua", emoji: "🥬", desc: "+{v} puncte. Scade cu 10 după fiecare mână jucată, apoi se termină.", price: 4, weight: 8, start: 80 },
-  zar: { name: "Zarul vechi", emoji: "🎲", desc: "La fiecare mână, o șansă din 3 la ×2 Noroc.", price: 6, weight: 6 },
-  carbune: { name: "Cărbunele", emoji: "🪨", desc: "+{v} puncte. Crește cu 3 pentru fiecare carte schimbată.", price: 5, weight: 7, start: 0 },
-  cocos: { name: "Cocoșul", emoji: "🐓", desc: "+4 Noroc dacă printre cărțile jucate e un As.", price: 5, weight: 8 },
-  opinca: { name: "Opinca", emoji: "🥿", desc: "Chintă sau Culoare (și cele mai bune ca ele): +50 puncte.", price: 5, weight: 8 },
-  ie: { name: "Ia cu altiță", emoji: "👚", desc: "×2 Noroc pentru Full sau mai bine.", price: 7, weight: 4 },
-  felinar: { name: "Felinarul", emoji: "🏮", desc: "+1 Noroc pentru fiecare 4 lei pe care îi ai (cel mult +6).", price: 5, weight: 7 },
-  cireasa: { name: "Cireașa amară", emoji: "🍒", desc: "+6 Noroc, dar ai o mână mai puțin la fiecare masă.", price: 5, weight: 6 },
-  palarie: { name: "Pălăria lui Dorobanțu", emoji: "🎩", desc: "×(1 + 0,2 pentru fiecare alt talisman) Noroc.", price: 8, weight: 3 },
+  potcoava: { emoji: "🐎", price: 4, weight: 10 },
+  martisor: { emoji: "🎀", price: 5, weight: 8 },
+  ghiocel: { emoji: "🌼", price: 4, weight: 10 },
+  dochia: { emoji: "🧶", price: 6, weight: 5 },
+  pusculita: { emoji: "🐷", price: 4, weight: 8 },
+  busuioc: { emoji: "🌿", price: 5, weight: 9 },
+  toaca: { emoji: "🔔", price: 6, weight: 6 },
+  plosca: { emoji: "🍶", price: 4, weight: 9 },
+  cojoc: { emoji: "🧥", price: 6, weight: 6 },
+  sarmaua: { emoji: "🥬", price: 4, weight: 8, start: 80 },
+  zar: { emoji: "🎲", price: 6, weight: 6 },
+  carbune: { emoji: "🪨", price: 5, weight: 7, start: 0 },
+  cocos: { emoji: "🐓", price: 5, weight: 8 },
+  opinca: { emoji: "🥿", price: 5, weight: 8 },
+  ie: { emoji: "👚", price: 7, weight: 4 },
+  felinar: { emoji: "🏮", price: 5, weight: 7 },
+  cireasa: { emoji: "🍒", price: 5, weight: 6 },
+  palarie: { emoji: "🎩", price: 8, weight: 3 },
 };
 
 export interface Owned {
@@ -66,11 +65,6 @@ export interface Owned {
 }
 
 export const ownedOf = (id: TalismanId): Owned => ({ id, value: TALISMANS[id].start ?? 0 });
-
-/** Description with the current counter filled in. */
-export function talismanText(t: Owned): string {
-  return TALISMANS[t.id].desc.replace("{v}", String(t.value));
-}
 
 export const sellPrice = (id: TalismanId) => Math.max(1, Math.floor(TALISMANS[id].price / 2));
 

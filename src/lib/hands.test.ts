@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cardOf, makeRng, shuffle, fullDeck, sortCards, type Suit } from "./deck";
-import { cardValue, evaluate, handBase, HAND_BASE, HAND_TYPES, type HandType } from "./hands";
+import { cardValue, evaluate, handBase, HAND_BASE, HAND_EXAMPLE, HAND_TYPES, type HandType } from "./hands";
 
 /** "AS KH 10D 2C" -> cards. */
 const C = (s: string) =>
@@ -33,6 +33,13 @@ describe("evaluate", () => {
     expect(typeOf("AS 2H 3C 4D 5S")).toBe("straight");
     expect(typeOf("AH 2H 3H 4H 5H")).toBe("straightFlush");
     expect(typeOf("QS KH AC 2D 3S")).toBe("high");
+  });
+
+  it("the example of every hand is that hand", () => {
+    for (const t of HAND_TYPES) {
+      expect(HAND_EXAMPLE[t]).toHaveLength(5);
+      expect(evaluate(HAND_EXAMPLE[t]).type).toBe(t);
+    }
   });
 
   it("needs five cards for straights and flushes", () => {

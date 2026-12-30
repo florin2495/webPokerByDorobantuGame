@@ -5,6 +5,9 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 // hub's shared hub_feedback table (owned by florin2495/hailataticu-hub).
 let admin: SupabaseClient | null = null;
 
+/** False when the deployment misses its Supabase env vars (feedback then answers 503). */
+export const dbConfigured = () => !!process.env.NEXT_PUBLIC_SUPABASE_URL && !!process.env.SUPABASE_SERVICE_ROLE_KEY;
+
 /** Service-role client. Bypasses RLS - must never be imported from client code. */
 export function db(): SupabaseClient {
   if (admin) return admin;

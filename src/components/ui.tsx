@@ -1,6 +1,12 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { useT } from "./useT";
+
+/** Text where **x** is bold. */
+export function Rich({ text }: { text: string }) {
+  return text.split("**").map((part, i) => (i % 2 ? <b key={i}>{part}</b> : part));
+}
 
 /** Full-screen dimmed overlay with a centred panel. A tap outside the panel closes it. */
 export function Modal({
@@ -14,6 +20,7 @@ export function Modal({
   children: ReactNode;
   testId?: string;
 }) {
+  const t = useT();
   return (
     <div className="fixed inset-0 z-[6000] overflow-y-auto overscroll-contain bg-black/55">
       <div
@@ -37,7 +44,7 @@ export function Modal({
             <button
               type="button"
               onClick={onClose}
-              aria-label="Închide"
+              aria-label={t.close}
               className="flex h-11 w-11 items-center justify-center rounded-full text-2xl text-zinc-500 hover:bg-zinc-100"
             >
               ×

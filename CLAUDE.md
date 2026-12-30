@@ -19,6 +19,7 @@ Balatro clone on 2026-12-28; that was declined and this original game was built 
 - `vercel.json` pins `"framework": "nextjs"` and `"regions": ["fra1"]`. Never remove it.
 - Env vars (Vercel + `.env.local`, only for feedback): `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`.
 - Feedback (`POST /api/feedback`) writes to `hub_feedback` (owned by `florin2495/hailataticu-hub`, slug `pokerbydorobantu`).
+  503 = the env vars are missing in Vercel; 500 = the insert failed (see the Vercel logs).
 - Hub entry: `src/games.ts` of the hub (slug `pokerbydorobantu`, url `/pokerbydorobantu`).
 - Ask the user before pushing (= deploying), unless they explicitly say to deploy.
 - **Before every push, bump the patch version** in `package.json` (and `npm install --package-lock-only`).
@@ -42,8 +43,18 @@ migration (`isValidGame` in `src/lib/game.ts` throws away anything that does not
 - Table rules ("nărav", `QUIRKS`): aces worth 0, hearts worth 0, one hand less, no changes, at least 3 cards, first
   hand halved. Hosts are made-up characters.
 - Lei after a table: 3 (+2 with a rule) + 1 per hand left + interest 1 per 5 lei (max 5) + Pușculița. Start: 4 lei.
-- Shop: 3 talismans you don't own (weighted by `weight`) + 1 lesson; reroll 2 lei, +1 each time; sell = half price.
+- Shop: 3 talismans you don't own (weighted by `weight`) + 1 lesson + 1 fortune card; reroll 2 lei, +1 each time; sell = half price.
 - "Sfat" (`bestPlay`) tries every 1-5 card subset of the hand and selects the best one.
+
+- Fortune cards ("cărți de ghicit", `fortunes.ts`, `playFortune`): 8 one-use cards, 1 in every shop for 3 lei, max 2 held, never two
+  of the same (keeps the deck from running out). Used only during a table. They fill the place tarot cards have in the genre and
+  talismans that of jokers, with our own names and effects.
+- `migrateGame` adds the fields 0.1.0 runs lack.
+
+## Languages
+English (default) and Romanian, chosen in the menu (`settings.lang`). All player texts are in `src/lib/i18n.ts` (`useT()` in
+components); `ro` is typed after `en`, so a missing text fails the typecheck. Never put text in components or rules. Manifest,
+metadata and the 404 page are English only.
 
 ## PWA, offline and the update button
 Same as Classic Solitaire: `manifest.ts` (id/scope `/pokerbydorobantu`), `src/app/sw.js/route.ts` (cache prefix `pbd-`),
@@ -58,5 +69,6 @@ All checks run in GitHub Actions, never locally (user's rule). Every workflow is
 
 No e2e/Playwright tests yet. `data-testid`s on the page: `board`, `hand`, `play`, `discard`, `hint`, `sort`, `score`,
 `target`, `money`, `table`, `quirk`, `talismans`, `preview`, `last-hand`, `shop`, `buy-N`, `reroll`, `next-table`,
-`cashout`, `collect`, `lost-dialog`, `victory-dialog`, `menu-open`, `menu`, `app-version`; cards carry `data-card` and
+`cashout`, `collect`, `lost-dialog`, `victory-dialog`, `menu-open`, `menu`, `ranks-open`, `hand-ranks`, `feedback-open`, `feedback`, `fortunes`, `fortune-dialog`, `fortune-use`,
+`boost`, `setting-lang`, `app-version`; cards carry `data-card` and
 `data-selected`.

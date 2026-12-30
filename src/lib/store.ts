@@ -2,6 +2,7 @@
 // closing the app (or reloading for an update) never loses a run. There is no undo on purpose: every hand counts.
 import { isZoom, type Zoom } from "./cards";
 import { randomSeed } from "./deck";
+import { DEFAULT_LANG, isLang, type Lang } from "./i18n";
 import {
   buy,
   clearSelection,
@@ -9,8 +10,10 @@ import {
   continueEndless,
   discard,
   isValidGame,
+  migrateGame,
   newRun,
   nextTable,
+  playFortune,
   playHand,
   reroll,
   sell,
@@ -25,6 +28,7 @@ export interface Settings {
   sortBy: SortBy;
   /** "Zoom in" for the card faces, like Classic Solitaire (1x by default). */
   zoom: Zoom;
+  lang: Lang;
 }
 
 export interface Stats {
@@ -47,7 +51,7 @@ export const KEY_GAME = "pokerbydorobantu:run:v1";
 export const KEY_SETTINGS = "pokerbydorobantu:settings:v1";
 export const KEY_STATS = "pokerbydorobantu:stats:v1";
 
-export const DEFAULT_SETTINGS: Settings = { sortBy: "rank", zoom: 1 };
+export const DEFAULT_SETTINGS: Settings = { sortBy: "rank", zoom: 1, lang: DEFAULT_LANG };
 export const EMPTY_STATS: Stats = { runs: 0, nightsWon: 0, bestTable: 0, bestHand: 0 };
 
 let snap: Snapshot | null = null;
@@ -75,6 +79,7 @@ export function parseSettings(x: unknown): Settings {
   return {
     sortBy: o.sortBy === "suit" ? "suit" : "rank",
     zoom: isZoom(o.zoom) ? o.zoom : DEFAULT_SETTINGS.zoom,
+    lang: isLang(o.lang) ? o.lang : DEFAULT_LANG,
   };
 }
 
@@ -103,7 +108,7 @@ function load(): Snapshot {
   const settings = parseSettings(readJson(KEY_SETTINGS));
   const stats = parseStats(readJson(KEY_STATS));
   const fixed = seedFromUrl();
-  const saved = readJson(KEY_GAME);
+  const saved = migrateGame(readJson(KEY_GAME));
   const game = fixed ? newRun(fixed) : isValidGame(saved) ? saved : newRun(randomSeed());
   writeJson(KEY_GAME, game);
   writeJson(KEY_SETTINGS, settings);
@@ -163,6 +168,7 @@ export const actions = {
   continueEndless: () => apply(continueEndless(game())),
   buy: (index: number) => apply(buy(game(), index)),
   sell: (index: number) => apply(sell(game(), index), true),
+  fortune: (index: number) => apply(playFortune(game(), index)),
   reroll: () => apply(reroll(game())),
   nextTable: () => apply(nextTable(game())),
   /** "Sfat": select the best hand from the cards in hand. */

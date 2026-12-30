@@ -6,13 +6,13 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "PokerByDorobantu",
     short_name: "Dorobanțu", // launcher label: "PokerByDorobantu" (16 chars) gets cut on Android home screens
-    description: "Poker de seară, solo: mâini de poker, talismane românești, mese tot mai grele. Fără reclame, merge și fără internet.",
+    description: "Solo poker night: poker hands, Romanian talismans, harder and harder tables. No ads, works offline.",
     id: "/pokerbydorobantu/",
     start_url: "/pokerbydorobantu",
     scope: "/pokerbydorobantu",
     display: "standalone",
     orientation: "any",
-    lang: "ro",
+    lang: "en",
     background_color: "#5a1a2a",
     theme_color: "#5a1a2a",
     icons: [

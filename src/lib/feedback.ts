@@ -6,6 +6,6 @@ export function checkFeedback(body: unknown): FeedbackCheck {
   // Honeypot: real users never fill it. Pretend success, store nothing.
   if (typeof b.website === "string" && b.website.trim() !== "") return { ok: true, skip: true, message: "" };
   const message = typeof b.message === "string" ? b.message.trim() : "";
-  if (message.length < 1 || message.length > 1000) return { ok: false, error: "Mesajul trebuie să aibă 1-1000 caractere." };
+  if (message.length < 1 || message.length > 1000) return { ok: false, error: "The message must have 1-1000 characters." };
   return { ok: true, skip: false, message };
 }

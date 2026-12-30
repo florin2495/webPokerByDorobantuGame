@@ -1,21 +1,24 @@
 // Poker hand recognition for 1..5 played cards. Pure, unit-tested.
-import { highRank, rankOf, suitIndex } from "./deck";
+import { cardOf, highRank, rankOf, suitIndex, type Suit } from "./deck";
 
 export const HAND_TYPES = ["high", "pair", "twoPair", "three", "straight", "flush", "full", "four", "straightFlush", "royal"] as const;
 export type HandType = (typeof HAND_TYPES)[number];
 export const isHandType = (x: unknown): x is HandType => typeof x === "string" && (HAND_TYPES as readonly string[]).includes(x);
 
-export const HAND_NAME: Record<HandType, string> = {
-  high: "Carte mare",
-  pair: "Pereche",
-  twoPair: "Două perechi",
-  three: "Trei de un fel",
-  straight: "Chintă",
-  flush: "Culoare",
-  full: "Full",
-  four: "Careu",
-  straightFlush: "Chintă de culoare",
-  royal: "Chintă roială",
+const cards = (...list: [Suit, number][]) => list.map(([suit, rank]) => cardOf(suit, rank));
+
+/** One example of every hand type, for the "i" dialog (names are in i18n.ts). */
+export const HAND_EXAMPLE: Record<HandType, number[]> = {
+  royal: cards(["H", 1], ["H", 13], ["H", 12], ["H", 11], ["H", 10]),
+  straightFlush: cards(["D", 9], ["D", 8], ["D", 7], ["D", 6], ["D", 5]),
+  four: cards(["C", 1], ["H", 1], ["S", 1], ["D", 1], ["C", 13]),
+  full: cards(["H", 1], ["S", 1], ["D", 1], ["S", 13], ["H", 13]),
+  flush: cards(["S", 1], ["S", 10], ["S", 7], ["S", 6], ["S", 3]),
+  straight: cards(["D", 5], ["D", 4], ["S", 3], ["H", 2], ["C", 1]),
+  three: cards(["H", 1], ["D", 1], ["S", 1], ["C", 13], ["C", 12]),
+  twoPair: cards(["H", 1], ["S", 1], ["D", 13], ["C", 13], ["C", 12]),
+  pair: cards(["H", 1], ["S", 1], ["H", 13], ["S", 12], ["D", 11]),
+  high: cards(["H", 1], ["S", 13], ["D", 12], ["C", 11], ["C", 9]),
 };
 
 /** Points and luck ("Noroc") of a hand type at level 1. The score of a hand is (points + card values) × luck. */

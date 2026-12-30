@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { db } from "@/lib/db";
+import { db, dbConfigured } from "@/lib/db";
 import { checkFeedback } from "@/lib/feedback";
 
 const GAME = "pokerbydorobantu";
@@ -11,12 +11,16 @@ export async function POST(req: Request) {
   const check = checkFeedback(body);
   if (!check.ok) return NextResponse.json({ error: check.error }, { status: 400 });
   if (check.skip) return NextResponse.json({ ok: true });
+  if (!dbConfigured()) {
+    console.error("feedback: NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is not set");
+    return NextResponse.json({ error: "Feedback is not configured on the server." }, { status: 503 });
+  }
   try {
     const { error } = await db().from("hub_feedback").insert({ game: GAME, message: check.message, nickname: null, app_version: VERSION });
     if (error) throw error;
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error("feedback insert failed", err);
-    return NextResponse.json({ error: "Nu am putut trimite mesajul. Încearcă din nou." }, { status: 500 });
+    return NextResponse.json({ error: "The message could not be sent." }, { status: 500 });
   }
 }

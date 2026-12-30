@@ -4,7 +4,6 @@
 import { isRed, rankOf, suitOf, type Suit } from "./deck";
 
 export const RANK_LABEL = ["", "A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
-export const SUIT_NAME: Record<Suit, string> = { S: "pică", H: "inimă roșie", C: "treflă", D: "romb" };
 
 /**
  * Menu setting "Zoom in" (for older eyes): 0 = off, 1 = bigger corner index (layout unchanged), 2 = index about twice
@@ -183,7 +182,7 @@ export function backUrl(back: BackId): string {
   return u;
 }
 
-/** Text for screen readers, e.g. "10 inimă roșie". */
-export function cardLabel(card: number): string {
-  return `${RANK_LABEL[rankOf(card)]} ${SUIT_NAME[suitOf(card)]}`;
+/** Text for screen readers, e.g. "10 of hearts"; `suits` are the suit names of the language (i18n.ts). */
+export function cardLabel(card: number, suits: Record<Suit, string>): string {
+  return `${RANK_LABEL[rankOf(card)]} ${suits[suitOf(card)]}`;
 }
